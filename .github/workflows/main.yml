@@ -1,0 +1,31 @@
+name: Build APK
+on: [push, workflow_dispatch]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Decompresser le projet
+        run: |
+          unzip -q calculatrice.zip -d projet
+          if [ -f projet/gradlew ]; then
+            cd projet
+          else
+            cd projet/*
+          fi
+          echo "PROJECT_DIR=$(pwd)" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Compiler l'APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+      - name: Exporter l'APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: Calculatrice-APK
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
+          
