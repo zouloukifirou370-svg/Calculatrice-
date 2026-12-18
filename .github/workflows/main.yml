@@ -7,7 +7,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Decompresser le projet
         run: |
-          unzip -q calculatrice.zip -d projet
+          unzip -q "calculatrice .zip" -d projet
           if [ -f projet/gradlew ]; then
             cd projet
           else
