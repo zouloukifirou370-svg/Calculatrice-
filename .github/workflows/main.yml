@@ -1,36 +1,65 @@
-name: Build APK
-on: [push, workflow_dispatch]
+name: Build AAB Signe
+
+on:
+  push:
+    branches: [ main, principal ]
+  workflow_dispatch:
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
       - name: Decompresser le projet
         run: |
-          unzip -q "calculatrice .zip" -d projet
+          unzip -q "calculatrice*.zip" -d projet
           if [ -f projet/gradlew ]; then
             cd projet
           else
             cd projet/*
           fi
           echo "PROJECT_DIR=$(pwd)" >> $GITHUB_ENV
+
       - uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
-      - name: Creer la cle de signature debug
+
+      - name: Creer la cle de signature officielle (Release)
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
-          keytool -genkeypair -v -keystore debug.keystore -storepass android -alias androiddebugkey -keypass android -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Android Debug,O=Android,C=US"
-      - name: Compiler l'APK
+          keytool -genkeypair -v -keystore release.keystore \
+            -alias calculatrice_key \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -storepass Zoul2026Pass \
+            -keypass Zoul2026Pass \
+            -dname "CN=Zouloukifirou Idrissou, OU=Dev, O=ZoulApps, L=Kerou, ST=Atacora, C=BJ"
+
+      - name: Compiler le Bundle AAB
         working-directory: ${{ env.PROJECT_DIR }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
-      - name: Exporter l'APK
+          ./gradlew bundleRelease
+
+      - name: Signer le fichier AAB
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          jarsigner -verbose -sigalg SHA256withRSA -digestalg SHA-256 \
+            -keystore release.keystore \
+            -storepass Zoul2026Pass \
+            -keypass Zoul2026Pass \
+            app/build/outputs/bundle/release/app-release.aab calculatrice_key
+
+      - name: Exporter la cle de signature
         uses: actions/upload-artifact@v4
         with:
-          name: Calculatrice-APK
-          path: ${{ env.PROJECT_DIR }}/app/build/outputs/apk/debug/app-debug.apk
-          
+          name: cle-signature-a-garder
+          path: ${{ env.PROJECT_DIR }}/release.keystore
+
+      - name: Exporter le fichier AAB pret pour Play Store
+        uses: actions/upload-artifact@v4
+        with:
+          name: app-release-aab
+          path: ${{ env.PROJECT_DIR }}/app/build/outputs/bundle/release/app-release.aab
           
